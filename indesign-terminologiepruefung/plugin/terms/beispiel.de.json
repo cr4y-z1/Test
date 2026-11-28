@@ -1,0 +1,54 @@
+{
+  "name": "Beispiel-Terminologie (Technische Dokumentation)",
+  "language": "de-DE",
+  "allowed": ["InDesign", "UXP", "LanguageTool", "USB-C", "WLAN"],
+  "terms": [
+    {
+      "preferred": "E-Mail",
+      "forbidden": ["Email", "eMail", "E-mail", "Mail"],
+      "caseSensitive": true,
+      "note": "Schreibweise nach Duden."
+    },
+    {
+      "preferred": "Steuergerät",
+      "forbidden": ["Steuereinheit", "Controller"],
+      "compounds": true,
+      "note": "Einheitliche Benennung im gesamten Handbuch."
+    },
+    {
+      "preferred": "Schaltfläche",
+      "forbidden": ["Button", "Knopf"],
+      "compounds": true
+    },
+    {
+      "preferred": "anmelden",
+      "forbidden": ["einloggen", "log-in", "login"],
+      "note": "Substantiv: „Anmeldung“."
+    },
+    {
+      "preferred": "herunterladen",
+      "forbidden": ["downloaden", "runterladen"]
+    },
+    {
+      "preferred": "Website",
+      "forbidden": ["Web-Site", "Webseite"],
+      "note": "„Webseite“ nur für eine einzelne Seite verwenden."
+    },
+    {
+      "preferred": "etwa",
+      "forbidden": ["ca."],
+      "inflect": false
+    },
+    {
+      "forbidden": ["selbstverständlich", "natürlich", "einfach nur"],
+      "inflect": false,
+      "note": "Füllwort – in Anleitungen vermeiden."
+    },
+    {
+      "preferred": "Wählen Sie",
+      "forbidden": [
+        { "regex": "\\b[Kk]licken Sie\\b", "message": "Geräteneutral formulieren (auch Touch-Bedienung): „Wählen Sie …“." }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,191 @@
+/* Farben übernehmen das InDesign-Farbschema (hell/dunkel) über die UXP-Host-Variablen. */
+body {
+  margin: 0;
+  padding: 8px;
+  font-size: 12px;
+  color: var(--uxp-host-text-color, #222);
+  background-color: var(--uxp-host-background-color, #f5f5f5);
+}
+
+button {
+  font-size: 11px;
+  padding: 3px 8px;
+  margin: 0 4px 4px 0;
+  border-radius: 4px;
+  border: 1px solid var(--uxp-host-border-color, #b8b8b8);
+  background-color: transparent;
+  color: var(--uxp-host-text-color, #222);
+  cursor: pointer;
+}
+button.primary {
+  background-color: #1473e6;
+  border-color: #1473e6;
+  color: #fff;
+}
+button.link {
+  border: none;
+  padding: 3px 4px;
+  color: var(--uxp-host-link-text-color, #1473e6);
+}
+button.repl {
+  border-color: #2d9d78;
+  color: #2d9d78;
+  font-weight: bold;
+}
+
+.toolbar,
+.row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 4px;
+}
+.check {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-right: 10px;
+  margin-bottom: 4px;
+}
+.check input {
+  margin-right: 4px;
+}
+
+.status {
+  margin: 4px 0 8px;
+  padding: 4px 6px;
+  border-radius: 4px;
+  background-color: rgba(128, 128, 128, 0.12);
+}
+.status.checking {
+  background-color: rgba(20, 115, 230, 0.15);
+}
+.status.error {
+  background-color: rgba(227, 72, 80, 0.18);
+}
+.status .doc {
+  font-weight: bold;
+}
+
+.filters {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.chip {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin: 0 6px 4px 0;
+  padding: 2px 6px;
+  border-radius: 10px;
+  border: 1px solid var(--uxp-host-border-color, #ccc);
+  opacity: 0.55;
+}
+.chip.on {
+  opacity: 1;
+}
+.chip input {
+  margin-right: 4px;
+}
+.chip b {
+  margin-left: 4px;
+}
+
+.issue {
+  border-left: 3px solid #999;
+  padding: 6px 8px;
+  margin-bottom: 6px;
+  border-radius: 3px;
+  background-color: rgba(128, 128, 128, 0.08);
+}
+.issue .head {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  margin-bottom: 3px;
+}
+.badge {
+  font-size: 10px;
+  font-weight: bold;
+  text-transform: uppercase;
+}
+.where {
+  font-size: 10px;
+  opacity: 0.6;
+}
+.ctx {
+  cursor: pointer;
+  margin-bottom: 3px;
+}
+.hit {
+  font-weight: bold;
+  text-decoration: underline;
+}
+.msg {
+  opacity: 0.85;
+  margin-bottom: 4px;
+}
+.actions {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.spacer {
+  flex-grow: 1;
+}
+
+.type-terminology { border-left-color: #e68619; }
+.type-terminology .badge, .chip.type-terminology b { color: #e68619; }
+.type-spelling { border-left-color: #e34850; }
+.type-spelling .badge, .chip.type-spelling b { color: #e34850; }
+.type-grammar { border-left-color: #1473e6; }
+.type-grammar .badge, .chip.type-grammar b { color: #1473e6; }
+.type-typography { border-left-color: #8a4fd1; }
+.type-typography .badge, .chip.type-typography b { color: #8a4fd1; }
+.type-style { border-left-color: #2d9d78; }
+.type-style .badge, .chip.type-style b { color: #2d9d78; }
+
+.empty {
+  opacity: 0.6;
+  padding: 12px 4px;
+}
+
+.hidden {
+  display: none;
+}
+
+.settings h3 {
+  font-size: 12px;
+  margin: 12px 0 6px;
+}
+.settings .info {
+  margin-bottom: 6px;
+  opacity: 0.8;
+}
+.settings .warn {
+  margin-bottom: 6px;
+  color: #e34850;
+}
+.grid {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 6px;
+}
+.field input,
+.field select {
+  margin-top: 2px;
+  font-size: 12px;
+}
+.field.small {
+  width: 31%;
+  margin-right: 2%;
+}
