@@ -17,8 +17,6 @@ const DEFAULT_SETTINGS = {
   minRequestIntervalMs: 3500,
   background: true,
   intervalSec: 4,
-  markInDocument: true,
-  conditionPrefix: "TP ",
   includeTables: true,
   includeFootnotes: true,
   types: { terminology: true, spelling: true, grammar: true, typography: true, style: false },

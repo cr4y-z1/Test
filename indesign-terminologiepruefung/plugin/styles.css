@@ -101,6 +101,10 @@ button.repl {
   border-radius: 3px;
   background-color: rgba(128, 128, 128, 0.08);
 }
+.issue.current {
+  background-color: rgba(20, 115, 230, 0.16);
+  outline: 1px solid rgba(20, 115, 230, 0.6);
+}
 .issue .head {
   display: flex;
   flex-direction: row;

@@ -4,9 +4,11 @@
  * Kapselt alle Zugriffe auf das InDesign-Objektmodell (UXP-DOM).
  * Alles, was InDesign-spezifisch ist, steht hier – der Rest des Plugins
  * arbeitet nur mit einfachen Texten und Positionen.
+ *
+ * Grundsatz: Das Plugin liest das Dokument nur. Geschrieben wird
+ * ausschließlich, wenn der Benutzer ausdrücklich „Ersetzen“ wählt.
  */
 
-const { ISSUE_TYPES } = require("../core/issues.js");
 const { sanitize } = require("../core/sanitize.js");
 
 function asString(v) {
@@ -156,117 +158,13 @@ function createInDesignAdapter(id) {
     return sanitize(asString(a)).text === sanitize(asString(b)).text;
   }
 
-  // ---------- Bedingter Text als Markierung ----------
-
-  function conditionName(prefix, type) {
-    return prefix + ISSUE_TYPES[type].conditionSuffix;
-  }
-
-  function ourConditionNames(prefix) {
-    return new Set(Object.keys(ISSUE_TYPES).map((t) => conditionName(prefix, t)));
-  }
-
-  function setSafe(obj, prop, value) {
-    try {
-      obj[prop] = value;
-    } catch (e) {
-      /* Eigenschaft nicht verfügbar */
-    }
-  }
-
-  function ensureConditions(doc, prefix) {
-    const map = {};
-    Object.keys(ISSUE_TYPES).forEach((type) => {
-      const name = conditionName(prefix, type);
-      let cond = doc.conditions.itemByName(name);
-      if (!cond || !cond.isValid) {
-        cond = doc.conditions.add();
-        setSafe(cond, "name", name);
-        if (id.ConditionIndicatorMethod) setSafe(cond, "indicatorMethod", id.ConditionIndicatorMethod.USE_UNDERLINE);
-        if (id.ConditionUnderlineIndicatorAppearance) {
-          setSafe(cond, "underlineIndicatorAppearance", id.ConditionUnderlineIndicatorAppearance.WAVY);
-        }
-        if (id.UIColors && id.UIColors[ISSUE_TYPES[type].color]) setSafe(cond, "indicatorColor", id.UIColors[ISSUE_TYPES[type].color]);
-      }
-      // Ausgeblendete Bedingungen würden den markierten Text verstecken!
-      if (cond.visible === false) setSafe(cond, "visible", true);
-      map[type] = cond;
-    });
-    // Markierungen anzeigen, aber nicht drucken/exportieren
-    try {
-      const prefs = doc.conditionalTextPreferences;
-      const mode = id.ConditionIndicatorMode;
-      if (prefs && mode && prefs.showConditionIndicators !== mode.SHOW_INDICATORS) {
-        prefs.showConditionIndicators = mode.SHOW_INDICATORS;
-      }
-    } catch (e) {
-      /* ältere Versionen */
-    }
-    return map;
-  }
-
-  /** Entfernt unsere Bedingungen aus einem Textabschnitt (andere Bedingungen bleiben erhalten). */
-  function clearUnitMarkers(obj, names) {
-    const ranges = obj.textStyleRanges;
-    const n = ranges.length;
-    // Rückwärts, weil das Entfernen benachbarte Bereiche zusammenführen kann
-    for (let i = n - 1; i >= 0; i--) {
-      const r = ranges.item(i);
-      let conds;
-      try {
-        conds = r.appliedConditions;
-      } catch (e) {
-        continue;
-      }
-      if (!conds || !conds.length) continue;
-      const keep = [];
-      let hit = false;
-      for (const c of conds) {
-        if (names.has(c.name)) hit = true;
-        else keep.push(c);
-      }
-      if (hit) r.applyConditions(keep, true);
-    }
-  }
-
-  function markUnit(unit, issues, conditions, prefix, hadMarkers) {
-    const obj = unit.resolve();
-    if (!obj || obj.isValid === false) return { marked: 0, failed: issues.length };
-    if (hadMarkers) clearUnitMarkers(obj, ourConditionNames(prefix));
-    let marked = 0;
-    let failed = 0;
-    for (const issue of issues) {
-      const cond = conditions[issue.type];
-      if (!cond || issue.length <= 0) continue;
-      try {
-        getTextRange(obj, issue.offset, issue.length).applyConditions([cond], false);
-        marked++;
-      } catch (e) {
-        failed++; // gesperrter Text, Übersatz in InCopy etc.
-      }
-    }
-    return { marked, failed };
-  }
-
-  function removeAllMarkers(doc, prefix) {
-    let removed = 0;
-    ourConditionNames(prefix).forEach((name) => {
-      try {
-        const cond = doc.conditions.itemByName(name);
-        if (cond && cond.isValid) {
-          setSafe(cond, "visible", true);
-          cond.remove();
-          removed++;
-        }
-      } catch (e) {
-        /* ignorieren */
-      }
-    });
-    return removed;
-  }
-
+  /**
+   * Zeigt die Fundstelle, indem der Text ausgewählt und in den sichtbaren
+   * Bereich gerollt wird. Das Dokument wird dabei NICHT verändert.
+   */
   function showIssue(unit, issue) {
     const obj = unit.resolve();
+    if (!obj || obj.isValid === false) throw new Error("Textabschnitt existiert nicht mehr.");
     const t = getTextRange(obj, issue.offset, issue.length);
     try {
       t.showText();
@@ -285,16 +183,11 @@ function createInDesignAdapter(id) {
     t.contents = replacement;
   }
 
-  /**
-   * Führt fn als einen einzigen Rückgängig-Schritt aus.
-   * mode "auto": wird zusammen mit dem vorherigen Benutzerschritt rückgängig gemacht
-   * (ideal für die Hintergrundprüfung – Strg+Z macht dann nicht nur unsere Markierungen rückgängig).
-   */
-  function runUndoable(name, fn, mode) {
+  /** Führt fn als einen einzigen Rückgängig-Schritt aus (für Ersetzungen). */
+  function runUndoable(name, fn) {
     const modes = id.UndoModes;
     const lang = id.ScriptLanguage;
     if (!modes || !lang || typeof app.doScript !== "function") return fn();
-    const undoMode = mode === "auto" ? modes.AUTO_UNDO : modes.ENTIRE_SCRIPT;
     let ran = false;
     let result;
     try {
@@ -305,7 +198,7 @@ function createInDesignAdapter(id) {
         },
         lang.UXPSCRIPT,
         [],
-        undoMode,
+        modes.ENTIRE_SCRIPT,
         name
       );
     } catch (e) {
@@ -319,9 +212,6 @@ function createInDesignAdapter(id) {
     getActiveDocument,
     documentInfo,
     collectUnits,
-    ensureConditions,
-    markUnit,
-    removeAllMarkers,
     showIssue,
     replaceIssue,
     runUndoable,

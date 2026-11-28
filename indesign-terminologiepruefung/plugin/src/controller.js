@@ -1,8 +1,12 @@
 "use strict";
 
 /**
- * Steuerung: Hintergrundprüfung, manuelle Prüfung, Markierungen, Ersetzen, Ignorieren.
+ * Steuerung: Hintergrundprüfung, manuelle Prüfung, Navigation, Ersetzen, Ignorieren.
  * Unabhängig von der Oberfläche – das Panel hört nur auf Änderungen.
+ *
+ * Das Dokument wird nur gelesen. Schreibzugriffe gibt es ausschließlich beim
+ * ausdrücklichen „Ersetzen“ durch den Benutzer – keine Markierungen, keine
+ * Bedingungen, keine Formatierungen.
  */
 
 const { checkUnits } = require("./core/checker.js");
@@ -29,6 +33,7 @@ class Controller {
     this.activeDocId = null;
     this.activeDocName = "";
     this.status = { state: "idle", message: "Bereit." };
+    this.currentIssueId = null;
     this.busy = null;
     this.timer = null;
     this.ltBackoffUntil = 0;
@@ -119,7 +124,6 @@ class Controller {
     if (partial.types) next.types = Object.assign({}, this.settings.types, partial.types);
     const relevant = ["serverUrl", "language", "picky", "disabledRules", "types", "includeTables", "includeFootnotes", "username", "apiKey"];
     const needsRecheck = relevant.some((k) => JSON.stringify(this.settings[k]) !== JSON.stringify(next[k]));
-    const markChanged = this.settings.markInDocument !== next.markInDocument;
     this.settings = next;
     this.storage.saveSettings(next);
     this.throttle.minIntervalMs = Number(next.minRequestIntervalMs) || 0;
@@ -127,14 +131,9 @@ class Controller {
       this.ltBackoffUntil = 0;
       this._invalidateAll();
     }
-    if (markChanged && !next.markInDocument) this._removeMarkersInternal();
-    if (markChanged && next.markInDocument) {
-      this._invalidateAll();
-      this.docs.forEach((st) => (st.cleaned = false));
-    }
     this._restartTimer();
     this._emit();
-    if (needsRecheck || markChanged) this.requestCheck();
+    if (needsRecheck) this.requestCheck();
   }
 
   // ---------- Dokumentzustand ----------
@@ -147,10 +146,8 @@ class Controller {
         checkedHash: new Map(),
         pendingHash: new Map(),
         issues: new Map(),
-        marked: new Set(),
         ignoredIds: new Set(),
         everChecked: false,
-        cleaned: false,
       };
       this.docs.set(docId, st);
     }
@@ -242,7 +239,6 @@ class Controller {
       st.units.delete(k);
       st.checkedHash.delete(k);
       st.pendingHash.delete(k);
-      st.marked.delete(k);
       if (st.issues.delete(k)) changed = true;
     });
     return changed;
@@ -333,15 +329,11 @@ class Controller {
     });
     st.everChecked = true;
 
-    let markInfo = { failed: 0, stale: 0 };
-    if (this.settings.markInDocument) {
-      markInfo = this._mark(doc, st, units, mode === "background" ? "auto" : "entire");
-    }
+    const stale = this._detectStale(st, units);
 
     const count = this.getIssues().length;
     let msg = count === 0 ? "Keine Hinweise." : `${count} Hinweis(e).`;
-    if (markInfo.stale) msg += ` ${markInfo.stale} Abschnitt(e) wurden währenddessen geändert und werden erneut geprüft.`;
-    if (markInfo.failed) msg += ` ${markInfo.failed} Stelle(n) konnten nicht markiert werden (gesperrt?).`;
+    if (stale) msg += ` ${stale} Abschnitt(e) wurden währenddessen geändert und werden erneut geprüft.`;
     if (ltFailed) this._setStatus("error", errors[0] + " – Terminologie wurde trotzdem geprüft. Neuer Versuch in 60 s.");
     else this._setStatus("idle", msg);
   }
@@ -350,60 +342,25 @@ class Controller {
     return (st.issues.get(key) || []).filter((i) => !st.ignoredIds.has(i.id));
   }
 
-  _mark(doc, st, units, undoMode) {
-    const prefix = this.settings.conditionPrefix || "TP ";
-    let failed = 0;
+  /**
+   * Hat sich ein Text geändert, während LanguageTool geprüft hat? Dann stimmen
+   * die Positionen nicht mehr – der Abschnitt wird bei der nächsten Runde erneut geprüft.
+   */
+  _detectStale(st, units) {
     let stale = 0;
-    try {
-      this.adapter.runUndoable(
-        "Terminologieprüfung",
-        () => {
-          if (!st.cleaned) {
-            // Alte Markierungen aus früheren Sitzungen (im Dokument gespeichert) entfernen
-            this.adapter.removeAllMarkers(doc, prefix);
-            st.marked.clear();
-            st.cleaned = true;
-          }
-          // Bedingungen erst anlegen, wenn wirklich etwas zu markieren ist –
-          // sonst gilt ein fehlerfreies Dokument schon beim Öffnen als „geändert“.
-          let conditions = null;
-          for (const u of units) {
-            // Hat sich der Text während der Prüfung geändert? Dann stimmen die Positionen nicht mehr.
-            let current;
-            try {
-              current = u.read();
-            } catch (e) {
-              continue;
-            }
-            if (hashString(current) !== u.hash) {
-              st.checkedHash.delete(u.key);
-              stale++;
-              continue;
-            }
-            const issues = this._visibleIssues(st, u.key);
-            if (!issues.length && !st.marked.has(u.key)) continue;
-            if (!conditions) conditions = this.adapter.ensureConditions(doc, prefix);
-            const r = this.adapter.markUnit(u, issues, conditions, prefix, st.marked.has(u.key));
-            failed += r.failed;
-            if (issues.length) st.marked.add(u.key);
-            else st.marked.delete(u.key);
-          }
-        },
-        undoMode
-      );
-    } catch (e) {
-      this._setStatus("error", "Markieren fehlgeschlagen: " + (e.message || e));
+    for (const u of units) {
+      let current;
+      try {
+        current = u.read();
+      } catch (e) {
+        continue;
+      }
+      if (hashString(current) !== u.hash) {
+        st.checkedHash.delete(u.key);
+        stale++;
+      }
     }
-    return { failed, stale };
-  }
-
-  _remarkUnits(keys) {
-    if (!this.settings.markInDocument) return;
-    const doc = this.adapter.getActiveDocument();
-    if (!doc) return;
-    const st = this._docState(this.adapter.documentInfo(doc).id);
-    const units = keys.map((k) => st.units.get(k)).filter(Boolean);
-    if (units.length) this._mark(doc, st, units, "entire");
+    return stale;
   }
 
   // ---------- Abfragen für die Oberfläche ----------
@@ -438,21 +395,36 @@ class Controller {
 
   // ---------- Aktionen ----------
 
+  /** Wählt die Fundstelle im Dokument aus (verändert das Dokument nicht). */
   showIssue(issueId) {
     const f = this._findIssue(issueId);
     if (!f || !f.unit) return;
+    this.currentIssueId = issueId;
     try {
       this.adapter.showIssue(f.unit, f.issue);
+      this._emit();
     } catch (e) {
       this._setStatus("error", "Stelle nicht gefunden (Übersatz oder geändert?).");
     }
+  }
+
+  /**
+   * Springt zur nächsten (+1) oder vorherigen (-1) Fundstelle.
+   * @param {Function} [filter] optionaler Filter der Oberfläche (z. B. nur Terminologie)
+   */
+  showRelative(direction, filter) {
+    const list = this.getIssues().filter(filter || (() => true));
+    if (!list.length) return null;
+    const idx = list.findIndex((i) => i.id === this.currentIssueId);
+    const next = idx < 0 ? (direction < 0 ? list.length - 1 : 0) : (idx + direction + list.length) % list.length;
+    this.showIssue(list[next].id);
+    return list[next].id;
   }
 
   ignoreIssue(issueId) {
     const f = this._findIssue(issueId);
     if (!f) return;
     f.st.ignoredIds.add(issueId);
-    this._remarkUnits([f.key]);
     this._emit();
   }
 
@@ -463,17 +435,12 @@ class Controller {
     const key = f.issue.ignoreKey;
     this.ignoredKeys.add(key);
     await this.storage.saveIgnored(this.ignoredKeys);
-    const affected = [];
-    this.docs.forEach((st, docId) => {
+    this.docs.forEach((st) => {
       st.issues.forEach((issues, unitKey) => {
         const rest = issues.filter((i) => i.ignoreKey !== key);
-        if (rest.length !== issues.length) {
-          st.issues.set(unitKey, rest);
-          if (docId === this.activeDocId) affected.push(unitKey);
-        }
+        if (rest.length !== issues.length) st.issues.set(unitKey, rest);
       });
     });
-    this._remarkUnits(affected);
     this._emit();
   }
 
@@ -488,7 +455,7 @@ class Controller {
   async applyReplacement(issueId, replacement) {
     const f = this._findIssue(issueId);
     if (!f || !f.unit) return;
-    this.adapter.runUndoable(`Ersetzen: ${f.issue.word} → ${replacement}`, () => this.adapter.replaceIssue(f.unit, f.issue, replacement), "entire");
+    this.adapter.runUndoable(`Ersetzen: ${f.issue.word} → ${replacement}`, () => this.adapter.replaceIssue(f.unit, f.issue, replacement));
     await this._recheckUnits([f.key]);
   }
 
@@ -519,8 +486,7 @@ class Controller {
             failed++;
           }
         }
-      },
-      "entire"
+      }
     );
     await this._recheckUnits([...new Set(jobs.map((j) => j.key))]);
     if (failed) this._setStatus("error", `${jobs.length - failed} ersetzt, ${failed} übersprungen (Text geändert).`);
@@ -547,32 +513,6 @@ class Controller {
       if (this.busy) await this.busy.catch(() => {});
       await this._run(doc, info, st, units, "manual");
     }
-  }
-
-  /**
-   * Entfernt alle Markierungen aus dem aktiven Dokument und schaltet das
-   * Markieren aus (sonst kämen sie bei der nächsten Hintergrundprüfung zurück).
-   * Die Hinweise im Panel bleiben erhalten.
-   */
-  removeMarkers() {
-    if (this.settings.markInDocument) {
-      this.settings = Object.assign({}, this.settings, { markInDocument: false });
-      this.storage.saveSettings(this.settings);
-    }
-    this._removeMarkersInternal();
-  }
-
-  _removeMarkersInternal() {
-    const doc = this.adapter.getActiveDocument();
-    if (!doc) return;
-    const prefix = this.settings.conditionPrefix || "TP ";
-    const n = this.adapter.runUndoable("Markierungen entfernen", () => this.adapter.removeAllMarkers(doc, prefix), "entire");
-    const st = this.docs.get(this.adapter.documentInfo(doc).id);
-    if (st) {
-      st.marked.clear();
-      st.cleaned = true;
-    }
-    this._setStatus("idle", n ? "Markierungen entfernt. Markieren ist jetzt ausgeschaltet." : "Keine Markierungen vorhanden.");
   }
 }
 

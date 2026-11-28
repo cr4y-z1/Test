@@ -1,11 +1,11 @@
 "use strict";
 
 const ISSUE_TYPES = {
-  terminology: { label: "Terminologie", conditionSuffix: "Terminologie", color: "ORANGE" },
-  spelling: { label: "Rechtschreibung", conditionSuffix: "Rechtschreibung", color: "RED" },
-  grammar: { label: "Grammatik", conditionSuffix: "Grammatik", color: "BLUE" },
-  typography: { label: "Typografie", conditionSuffix: "Typografie", color: "VIOLET" },
-  style: { label: "Stil", conditionSuffix: "Stil", color: "GREEN" },
+  terminology: { label: "Terminologie" },
+  spelling: { label: "Rechtschreibung" },
+  grammar: { label: "Grammatik" },
+  typography: { label: "Typografie" },
+  style: { label: "Stil" },
 };
 
 const STYLE_CATEGORIES = new Set(["STYLE", "REDUNDANCY", "COLLOQUIALISMS", "REGIONALISMS", "GENDER_NEUTRALITY", "FILLERS", "EMPFOHLENE_RECHTSCHREIBUNG"]);

@@ -35,11 +35,13 @@ function createPanel(root, controller, storage) {
   root.innerHTML = `
     <div class="toolbar">
       <button class="primary" data-action="check">Dokument prüfen</button>
+      <button data-action="prev" title="Vorherige Fundstelle im Dokument auswählen">◀</button>
+      <button data-action="next" title="Nächste Fundstelle im Dokument auswählen">▶</button>
+      <span class="spacer"></span>
       <button data-action="toggle-settings" id="tp-settings-btn">Einstellungen</button>
     </div>
     <div class="row">
       <label class="check"><input type="checkbox" id="tp-bg"> Im Hintergrund prüfen</label>
-      <label class="check"><input type="checkbox" id="tp-mark"> Im Text markieren</label>
     </div>
     <div class="status" id="tp-status"></div>
     <div class="filters" id="tp-filters"></div>
@@ -56,7 +58,6 @@ function createPanel(root, controller, storage) {
     $("tp-status").className = "status " + s.state;
     $("tp-status").innerHTML = doc + esc(ui.error || s.message);
     $("tp-bg").checked = !!controller.settings.background;
-    $("tp-mark").checked = !!controller.settings.markInDocument;
   }
 
   function renderFilters() {
@@ -82,7 +83,8 @@ function createPanel(root, controller, storage) {
         ? `<button class="link" data-action="replace-all" data-id="${i.id}" data-value="${esc(i.replacements[0])}" title="Alle gleichen Stellen im Dokument ersetzen">Alle ersetzen</button>`
         : "";
     const always = i.type === "spelling" ? "Zum Wörterbuch" : "Immer ignorieren";
-    return `<div class="issue type-${i.type}" data-id="${i.id}">
+    const current = i.id === controller.currentIssueId ? " current" : "";
+    return `<div class="issue type-${i.type}${current}" data-id="${i.id}">
       <div class="head"><span class="badge">${esc(type.label)}</span><span class="where">${esc(i.unitLabel || "")}</span></div>
       <div class="ctx" data-action="show" data-id="${i.id}" title="Im Dokument anzeigen">${esc(i.context.before)}<span class="hit">${visibleChars(i.context.text)}</span>${esc(i.context.after)}</div>
       <div class="msg">${esc(i.message)}</div>
@@ -103,6 +105,17 @@ function createPanel(root, controller, storage) {
     }
     const more = issues.length > MAX_RENDERED ? `<div class="empty">… und ${issues.length - MAX_RENDERED} weitere. Filter verwenden.</div>` : "";
     $("tp-list").innerHTML = issues.slice(0, MAX_RENDERED).map(renderIssue).join("") + more;
+  }
+
+  function scrollToCurrent() {
+    const el = [...root.querySelectorAll(".issue")].find((n) => n.getAttribute("data-id") === controller.currentIssueId);
+    if (el && el.scrollIntoView) {
+      try {
+        el.scrollIntoView({ block: "nearest" });
+      } catch (e) {
+        /* ältere UXP-Versionen */
+      }
+    }
   }
 
   function renderSettings() {
@@ -189,6 +202,10 @@ function createPanel(root, controller, storage) {
       case "check":
         guarded(() => controller.checkDocument());
         break;
+      case "next":
+      case "prev":
+        guarded(() => controller.showRelative(action === "next" ? 1 : -1, (i) => ui.filter[i.type])).then(scrollToCurrent);
+        break;
       case "toggle-settings":
         ui.showSettings = !ui.showSettings;
         $("tp-settings").className = "settings" + (ui.showSettings ? "" : " hidden");
@@ -239,7 +256,6 @@ function createPanel(root, controller, storage) {
     const el = ev.target;
     if (!el || !el.getAttribute) return;
     if (el.id === "tp-bg") return controller.updateSettings({ background: !!el.checked });
-    if (el.id === "tp-mark") return controller.updateSettings({ markInDocument: !!el.checked });
     const filter = el.getAttribute("data-filter");
     if (filter) {
       ui.filter[filter] = !!el.checked;

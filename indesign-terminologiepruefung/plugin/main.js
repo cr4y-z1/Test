@@ -31,13 +31,15 @@ try {
         },
         menuItems: [
           { id: "check", label: "Dokument prüfen" },
+          { id: "next", label: "Nächster Hinweis" },
+          { id: "prev", label: "Vorheriger Hinweis" },
           { id: "toggleBackground", label: "Hintergrundprüfung ein/aus" },
-          { id: "removeMarkers", label: "Markierungen entfernen" },
         ],
         invokeMenu(id) {
           if (id === "check") controller.checkDocument().catch(() => {});
           if (id === "toggleBackground") controller.updateSettings({ background: !controller.settings.background });
-          if (id === "removeMarkers") controller.removeMarkers();
+          if (id === "next") controller.showRelative(1);
+          if (id === "prev") controller.showRelative(-1);
         },
       },
     },

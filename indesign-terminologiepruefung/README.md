@@ -5,12 +5,14 @@ UXP-Plugin für InDesign (ab Version 18.5 / 2023), das **im Hintergrund** prüft
 - **Terminologie**: Good Words / Bad Words aus einer eigenen Termliste (JSON oder CSV), inklusive Flexion („Controllern“), Komposita („Motorsteuereinheit“) und regulären Ausdrücken
 - **Rechtschreibung, Grammatik, Typografie, Stil** über [LanguageTool](https://languagetool.org): öffentlicher Dienst, Premium oder eigener Server
 
-Fundstellen erscheinen im Panel mit Kontext, Erklärung und Ersetzungsvorschlägen. Im Dokument werden sie als **Wellenlinie** markiert. Dafür nutzt das Plugin bedingten Text: Er verändert den Umbruch nicht und wird nicht gedruckt oder exportiert.
+Fundstellen erscheinen im Panel mit Kontext, Erklärung und Ersetzungsvorschlägen. Ein Klick auf eine Fundstelle oder die Schaltflächen ◀ ▶ wählen die Stelle im Dokument aus und rollen sie in den sichtbaren Bereich.
+
+**Das Plugin verändert das Dokument nicht.** Es verwendet keinen bedingten Text, keine Zeichenformate und keine Notizen. Es berührt weder die Rückgängig-Liste noch die „geändert“-Anzeige. Geschrieben wird nur, wenn du ausdrücklich auf einen Ersetzungsvorschlag klickst. Jede Ersetzung ist ein einzelner Rückgängig-Schritt.
 
 ```
 ┌ Panel ──────────────────────────────┐
-│ [Dokument prüfen] [Einstellungen]    │
-│ ☑ Im Hintergrund prüfen ☑ Markieren  │
+│ [Dokument prüfen] [◀] [▶] [Einst.]   │
+│ ☑ Im Hintergrund prüfen              │
 │ Terminologie 8 · Rechtschreibung 1 … │
 │ ┃ TERMINOLOGIE                        │
 │ ┃ Der »Controller« wird über USB-C … │
@@ -23,8 +25,8 @@ Fundstellen erscheinen im Panel mit Kontext, Erklärung und Ersetzungsvorschläg
 
 | Bereich | Stand |
 |---|---|
-| Prüf-Logik (Terminologie, LanguageTool, Positionen, Bündelung) | fertig, 38 automatische Tests, gegen echtes LanguageTool getestet |
-| Panel, Hintergrundprüfung, Ersetzen, Ignorieren | fertig, in einer Browser-Vorschau mit nachgebildetem InDesign getestet |
+| Prüf-Logik (Terminologie, LanguageTool, Positionen, Bündelung) | fertig, 39 automatische Tests, gegen echtes LanguageTool getestet |
+| Panel, Hintergrundprüfung, Navigation, Ersetzen, Ignorieren | fertig, in einer Browser-Vorschau mit nachgebildetem InDesign getestet |
 | **Anbindung an echtes InDesign** (`src/indesign/adapter.js`) | geschrieben nach InDesign-Objektmodell, **noch nicht in InDesign getestet** |
 
 Der erste Test in InDesign wird vermutlich noch Anpassungen im Adapter zeigen, siehe [Checkliste für den ersten Test](#checkliste-für-den-ersten-test-in-indesign). Die gesamte InDesign-spezifische Logik steckt bewusst in dieser einen Datei.
@@ -119,29 +121,24 @@ Bei einem eigenen Server kannst du **Pause (ms)** auf `0` setzen und **Zeichen/A
 
 - Alle *n* Sekunden (Einstellung **Intervall**) liest das Plugin die Textabschnitte des aktiven Dokuments. Dazu gehören Textabschnitte (Stories), Tabellenzellen und Fußnoten.
 - Ein geänderter Abschnitt wird erst geprüft, wenn er sich eine Runde lang nicht mehr verändert hat, also wenn du aufgehört hast zu tippen. Nur geänderte Abschnitte gehen an LanguageTool, gebündelt zu möglichst wenigen Anfragen.
-- Ändert sich ein Text, während die Prüfung läuft, wird er nicht markiert. Er wird stattdessen erneut geprüft. So entstehen keine Markierungen an falschen Stellen.
-- Die Markierungen der Hintergrundprüfung hängen am vorherigen Rückgängig-Schritt (`AUTO_UNDO`). Strg+Z macht deine letzte Eingabe rückgängig und nicht nur eine Markierung.
+- Ändert sich ein Text, während die Prüfung läuft, wird er bei der nächsten Runde erneut geprüft. So stimmen die Positionen wieder.
+- Die Prüfung liest nur. Sie erzeugt keine Rückgängig-Schritte und markiert das Dokument nicht als geändert.
 - Fällt LanguageTool aus (kein Netz, Limit erreicht), läuft die Terminologieprüfung weiter. Nach 60 Sekunden versucht das Plugin es erneut.
 
-### Markierungen (bedingter Text)
+### Warum keine Unterkringelung im Text?
 
-Das Plugin legt im Dokument Bedingungen an, zum Beispiel „TP Terminologie“ (orange), „TP Rechtschreibung“ (rot), „TP Grammatik“ (blau), „TP Typografie“ (violett) und „TP Stil“ (grün).
-
-- Die Anzeige steht auf „Einblenden“, nicht auf „Einblenden und drucken“. Die Markierungen erscheinen also weder im Druck noch im PDF.
-- **Blende diese Bedingungen im Bedingter-Text-Bedienfeld nicht aus.** Sonst wird der markierte Text unsichtbar. Das Plugin schaltet sie bei jeder Prüfung wieder sichtbar.
-- **Markierungen entfernen** (Panel-Menü) löscht alle Bedingungen des Plugins aus dem Dokument und schaltet das Markieren aus. Das ist zum Beispiel vor der Weitergabe der Datei sinnvoll.
-- Markierungen verändern das Dokument. InDesign zeigt es deshalb als „geändert“ an, sobald es etwas zu markieren gibt.
+Ein UXP-Plugin kann im Layout nichts einzeichnen, ohne das Dokument zu verändern. Echte Wellenlinien wie bei der eingebauten Rechtschreibprüfung sind nur mit einem nativen C++-Plugin möglich. Das Plugin zeigt Fundstellen deshalb über die Auswahl an (◀ ▶ oder Klick im Panel).
 
 ## Ohne InDesign ausprobieren
 
 ```bash
-npm test                                   # 38 automatische Tests
+npm test                                   # 39 automatische Tests
 npm run check -- tools/beispieltext.txt    # Textdatei mit Termliste + LanguageTool prüfen
 npm run check -- text.txt --terms meine-liste.csv --server http://localhost:8081
 npm run preview                            # Browser-Vorschau: http://localhost:8080/
 ```
 
-Die **Browser-Vorschau** lädt das echte Panel und die echte Steuerung mit einem nachgebildeten InDesign-Dokument. Du kannst darin tippen und siehst, wie die Hintergrundprüfung reagiert. Mit `?offline` läuft sie ohne LanguageTool, mit `?fast` mit einem Intervall von einer Sekunde.
+Die **Browser-Vorschau** lädt das echte Panel und die echte Steuerung mit einem nachgebildeten InDesign-Dokument. Du kannst darin tippen und siehst, wie die Hintergrundprüfung reagiert. Die Nachbildung bricht mit einem Fehler ab, sobald Code auf bedingten Text oder Formatierungen zugreift. Ein automatischer Test stellt zusätzlich sicher, dass solcher Code im Plugin gar nicht vorkommt. Mit `?offline` läuft sie ohne LanguageTool, mit `?fast` mit einem Intervall von einer Sekunde.
 
 ## Projektstruktur
 
@@ -157,7 +154,7 @@ plugin/                     ← das eigentliche Plugin (wird als .ccx verpackt)
     sanitize.js               InDesign-Sonderzeichen, Positionsumrechnung
     checker.js                Zusammenführen aller Prüfungen
   src/indesign/adapter.js   ← ALLE Zugriffe auf das InDesign-Objektmodell
-  src/controller.js         Hintergrundprüfung, Ersetzen, Ignorieren, Markieren
+  src/controller.js         Hintergrundprüfung, Navigation, Ersetzen, Ignorieren
   src/ui/                   Panel und Speicherung
   terms/                    Beispiel-Termliste, CSV-Vorlage
 test/                       automatische Tests (node --test)
@@ -171,10 +168,10 @@ Diese Punkte konnten ohne InDesign nicht geprüft werden. Wenn etwas hakt, liegt
 
 1. Erscheint das Panel und wird die Beispiel-Termliste geladen? (Einstellungen → „9 Einträge“)
 2. **Dokument prüfen** bei einem Dokument mit Text, Tabelle und Fußnote: Werden alle drei gefunden?
-3. Erscheinen die Wellenlinien an den richtigen Stellen, auch bei Text mit bedingten Trennstrichen, Ankerobjekten oder Seitenzahlvariablen?
-4. Springt ein Klick auf den Kontext zur Fundstelle (`showText`)?
+3. Wählen Klick auf den Kontext und ◀ ▶ genau das richtige Wort aus (`showText`), auch bei Text mit bedingten Trennstrichen, Ankerobjekten oder Seitenzahlvariablen?
+4. Bleibt das Dokument nach dem Prüfen unverändert, also ohne Sternchen im Fenstertitel und mit leerer Rückgängig-Liste?
 5. Ersetzen und **Alle ersetzen**: Ist es jeweils ein einziger Rückgängig-Schritt?
-6. Tippen bei aktiver Hintergrundprüfung: Wird die Stelle nach kurzer Pause geprüft? Macht Strg+Z die Eingabe rückgängig?
+6. Tippen bei aktiver Hintergrundprüfung: Wird die Stelle nach kurzer Pause geprüft und erscheint sie im Panel?
 7. Geschwindigkeit bei einem großen Dokument (100+ Seiten): Läuft InDesign beim Tippen flüssig? Falls nicht, das Intervall erhöhen.
 8. Gesperrte Textabschnitte (InCopy) und Übersatz: Kommt eine Meldung statt eines Absturzes?
 
@@ -184,4 +181,4 @@ Diese Punkte konnten ohne InDesign nicht geprüft werden. Wenn etwas hakt, liegt
 - Lemmatisierung, damit Flexion und trennbare Verben sauber ersetzt werden
 - Eigene Stilregeln (Satzlänge, Passiv, Nominalstil) und ein Prüfbericht als PDF oder CSV
 - Prüfung vor dem Export oder Speichern als „Quality Gate“
-- Echtzeit-Unterkringeln ohne bedingten Text: nur mit einem nativen C++-Plugin möglich
+- Echte Wellenlinien im Text, ohne das Dokument zu verändern: nur mit einem zusätzlichen nativen C++-Plugin möglich (siehe oben)

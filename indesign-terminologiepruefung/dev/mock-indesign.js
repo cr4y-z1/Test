@@ -4,10 +4,14 @@
  * Minimales Nachbild des InDesign-UXP-Objektmodells – nur so viel, wie das
  * Plugin benutzt. Dient für automatische Tests (Node) und die Browser-Vorschau.
  * Es ersetzt NICHT den Test in echtem InDesign.
+ *
+ * Regressionsschutz: Jeder Zugriff auf bedingten Text oder Formatierungen
+ * löst einen Fehler aus – das Plugin darf das Dokument nur lesen und beim
+ * ausdrücklichen „Ersetzen“ Text austauschen.
  */
 
-function collection(getItems, extra) {
-  const c = {
+function collection(getItems) {
+  return {
     get length() {
       return getItems().length;
     },
@@ -18,10 +22,10 @@ function collection(getItems, extra) {
       return items[i];
     },
     itemByID(id) {
-      return getItems().find((x) => x.id === id) || invalid();
+      return getItems().find((x) => x.id === id) || { isValid: false };
     },
     itemByName(name) {
-      return getItems().find((x) => x.name === name) || invalid();
+      return getItems().find((x) => x.name === name) || { isValid: false };
     },
     everyItem() {
       return new Proxy({}, { get: (_, prop) => getItems().map((x) => x[prop]) });
@@ -30,11 +34,10 @@ function collection(getItems, extra) {
       return getItems().slice();
     },
   };
-  return Object.assign(c, extra || {});
 }
 
-function invalid() {
-  return { isValid: false };
+function forbidden(what) {
+  throw new Error(`Zugriff auf ${what} ist im Plugin nicht erlaubt (das Dokument darf nicht markiert werden).`);
 }
 
 let nextId = 100;
@@ -56,20 +59,23 @@ class TextRange {
   get texts() {
     return collection(() => [this]);
   }
-  get appliedConditions() {
-    const set = this.owner._conds[this.start] || new Set();
-    return [...set];
-  }
-  applyConditions(conds, removeExisting) {
-    for (let i = this.start; i < this.end; i++) {
-      const set = removeExisting ? new Set() : new Set(this.owner._conds[i]);
-      conds.forEach((c) => set.add(c));
-      this.owner._conds[i] = set;
-    }
-  }
   showText() {
-    this.owner.doc.app.selection = [this];
-    this.owner.doc.app.log.push(["showText", this.owner.id, this.start, this.end]);
+    const app = this.owner.doc.app;
+    app.selection = [this];
+    app.log.push(["showText", this.owner.id, this.start, this.end]);
+  }
+  // Markierungs-APIs – verboten
+  applyConditions() {
+    forbidden("bedingten Text (applyConditions)");
+  }
+  get appliedConditions() {
+    return forbidden("bedingten Text (appliedConditions)");
+  }
+  set appliedCharacterStyle(v) {
+    forbidden("Zeichenformate");
+  }
+  set underline(v) {
+    forbidden("Unterstreichungen");
   }
 }
 
@@ -77,13 +83,11 @@ class TextContainer {
   constructor(doc, text, extra) {
     this.doc = doc;
     this.id = nextId++;
-    this._text = "";
-    this._conds = [];
+    this._text = String(text);
     this.isValid = true;
     this.tablesList = [];
     this.footnotesList = [];
     Object.assign(this, extra || {});
-    this.contents = text;
   }
   get contents() {
     return this._text;
@@ -92,11 +96,9 @@ class TextContainer {
     this._replace(0, this._text.length, String(v));
   }
   _replace(start, end, value) {
-    const inherit = this._conds[start] ? new Set(this._conds[start]) : new Set();
     this._text = this._text.slice(0, start) + value + this._text.slice(end);
-    const fill = Array.from({ length: value.length }, () => new Set(inherit));
-    this._conds.splice(start, end - start, ...fill);
     this.doc.modified = true;
+    this.doc.app.log.push(["write", this.id, start, end, value]);
   }
   get characters() {
     const self = this;
@@ -119,52 +121,13 @@ class TextContainer {
     return collection(() => [new TextRange(this, 0, this._text.length)]);
   }
   get textStyleRanges() {
-    const runs = [];
-    const key = (set) => [...(set || [])].map((c) => c.name).sort().join("|");
-    let start = 0;
-    for (let i = 1; i <= this._text.length; i++) {
-      if (i === this._text.length || key(this._conds[i]) !== key(this._conds[start])) {
-        runs.push(new TextRange(this, start, i));
-        start = i;
-      }
-    }
-    return collection(() => runs);
+    return forbidden("Formatbereiche (textStyleRanges)");
   }
   get tables() {
     return collection(() => this.tablesList);
   }
   get footnotes() {
     return collection(() => this.footnotesList);
-  }
-  /** Für Tests/Vorschau: Liste der markierten Bereiche [{start,end,text,conditions}] */
-  markedRanges() {
-    const out = [];
-    let cur = null;
-    for (let i = 0; i < this._text.length; i++) {
-      const names = [...(this._conds[i] || [])].map((c) => c.name).sort().join("|");
-      if (cur && cur.names === names) cur.end = i + 1;
-      else {
-        if (cur && cur.names) out.push(cur);
-        cur = { start: i, end: i + 1, names };
-      }
-    }
-    if (cur && cur.names) out.push(cur);
-    return out.map((r) => ({ start: r.start, end: r.end, text: this._text.slice(r.start, r.end), conditions: r.names.split("|") }));
-  }
-}
-
-class Condition {
-  constructor(doc) {
-    this.doc = doc;
-    this.id = nextId++;
-    this.name = "Bedingung " + this.id;
-    this.visible = true;
-    this.isValid = true;
-  }
-  remove() {
-    this.doc._allContainers().forEach((c) => c._conds.forEach((set) => set && set.delete(this)));
-    this.doc.conditionList = this.doc.conditionList.filter((c) => c !== this);
-    this.isValid = false;
   }
 }
 
@@ -188,9 +151,7 @@ class Document {
     this.name = name;
     this.isValid = true;
     this.storyList = [];
-    this.conditionList = [];
     this.modified = false;
-    this.conditionalTextPreferences = { showConditionIndicators: "HIDE_INDICATORS" };
   }
   addStory(text) {
     const s = new TextContainer(this, text);
@@ -207,26 +168,14 @@ class Document {
     story.footnotesList.push(f);
     return f;
   }
-  _allContainers() {
-    const out = [];
-    this.storyList.forEach((s) => {
-      out.push(s);
-      s.tablesList.forEach((t) => out.push(...t.cellList));
-      out.push(...s.footnotesList);
-    });
-    return out;
-  }
   get stories() {
     return collection(() => this.storyList);
   }
   get conditions() {
-    return collection(() => this.conditionList, {
-      add: () => {
-        const c = new Condition(this);
-        this.conditionList.push(c);
-        return c;
-      },
-    });
+    return forbidden("bedingten Text (doc.conditions)");
+  }
+  get conditionalTextPreferences() {
+    return forbidden("bedingten Text (conditionalTextPreferences)");
   }
 }
 
@@ -261,10 +210,6 @@ function createMockInDesign() {
   const e = (names) => Object.fromEntries(names.map((n) => [n, n]));
   return {
     app,
-    ConditionIndicatorMethod: e(["USE_UNDERLINE", "USE_HIGHLIGHT"]),
-    ConditionUnderlineIndicatorAppearance: e(["SOLID", "WAVY", "DASHED"]),
-    ConditionIndicatorMode: e(["SHOW_INDICATORS", "HIDE_INDICATORS", "SHOW_AND_PRINT_INDICATORS"]),
-    UIColors: e(["RED", "BLUE", "ORANGE", "GREEN", "VIOLET"]),
     UndoModes: e(["AUTO_UNDO", "ENTIRE_SCRIPT", "FAST_ENTIRE_SCRIPT", "SCRIPT_REQUEST"]),
     ScriptLanguage: e(["UXPSCRIPT", "JAVASCRIPT"]),
   };

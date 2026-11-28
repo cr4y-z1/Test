@@ -14,12 +14,6 @@
       .story .label { font-size: 10px; text-transform: uppercase; opacity: .5; margin-bottom: 4px; }
       .story textarea { width: 100%; box-sizing: border-box; font: 13px/1.5 Georgia, serif; border: 1px dashed #ccc; padding: 6px; min-height: 70px; resize: vertical; }
       .story .layout { font: 14px/1.7 Georgia, serif; white-space: pre-wrap; margin-top: 8px; }
-      .layout .m { text-decoration: underline wavy; text-decoration-skip-ink: none; text-underline-offset: 3px; }
-      .layout .m.Terminologie { text-decoration-color: #e68619; }
-      .layout .m.Rechtschreibung { text-decoration-color: #e34850; }
-      .layout .m.Grammatik { text-decoration-color: #1473e6; }
-      .layout .m.Typografie { text-decoration-color: #8a4fd1; }
-      .layout .m.Stil { text-decoration-color: #2d9d78; }
       .layout .sel { background: #b5d5ff; }
       #panel { width: 340px; flex: none; overflow: auto; border-left: 1px solid #bbb; background: #f5f5f5; padding: 8px; box-sizing: border-box; }
       #panel-title { font-size: 11px; font-weight: bold; text-transform: uppercase; opacity: .6; margin-bottom: 6px; }
@@ -28,7 +22,7 @@
   <body>
     <div id="doc">
       <h1>Simuliertes InDesign-Dokument</h1>
-      <div class="hint">Oben bearbeiten, unten erscheint die „Layoutansicht“ mit den Markierungen (bedingter Text). Die Hintergrundprüfung läuft wie im Plugin. Diese Seite nutzt ein Nachbild des InDesign-Objektmodells, nicht InDesign selbst.</div>
+      <div class="hint">Oben bearbeiten, unten erscheint die „Layoutansicht“. Das Plugin verändert das Dokument nicht – eine Fundstelle wird nur ausgewählt (blau), wenn du sie im Panel anklickst oder mit ◀ ▶ durchgehst. Die Hintergrundprüfung läuft wie im Plugin. Diese Seite nutzt ein Nachbild des InDesign-Objektmodells, nicht InDesign selbst.</div>
       <div id="stories"></div>
     </div>
     <div id="panel"><div id="panel-title">Panel „Terminologieprüfung“</div><div id="app"></div></div>
@@ -56,7 +50,7 @@
         const ta = box.querySelector("textarea");
         ta.value = story.contents.replace(/\r/g, "\n");
         ta.addEventListener("input", () => {
-          // minimale Änderung übertragen, damit Markierungen wie in InDesign „mitwandern“
+          // minimale Änderung übertragen (wie Tippen in InDesign)
           const oldText = story.contents, newText = ta.value.replace(/\n/g, "\r");
           let p = 0; while (p < oldText.length && p < newText.length && oldText[p] === newText[p]) p++;
           let s = 0; while (s < oldText.length - p && s < newText.length - p && oldText[oldText.length - 1 - s] === newText[newText.length - 1 - s]) s++;
@@ -74,11 +68,9 @@
           let html = "";
           const text = story.contents;
           for (let i = 0; i < text.length; i++) {
-            const conds = [...(story._conds[i] || [])].map((c) => c.name.replace(/^TP /, ""));
             const selected = sel && sel.owner === story && i >= sel.start && i < sel.end;
             const ch = text[i] === "\r" ? "\n" : escapeHtml(text[i]);
-            const cls = (conds.length ? "m " + conds.join(" ") : "") + (selected ? " sel" : "");
-            html += cls.trim() ? `<span class="${cls.trim()}">${ch}</span>` : ch;
+            html += selected ? `<span class="sel">${ch}</span>` : ch;
           }
           box.querySelector(".layout").innerHTML = html;
         });
