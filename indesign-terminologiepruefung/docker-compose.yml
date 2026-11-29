@@ -1,0 +1,18 @@
+services:
+  terminologie:
+    build: .
+    ports:
+      - "8090:8090"
+    environment:
+      # Passwort des ersten Administrators (nur beim allerersten Start relevant)
+      ADMIN_PASSWORD: "bitte-sofort-aendern"
+      # "true", sobald der Server hinter einem HTTPS-Proxy läuft
+      COOKIE_SECURE: "false"
+      # "true" = Plugin darf ohne API-Schlüssel lesen (nur in geschützten Netzen)
+      PUBLIC_READ: "false"
+    volumes:
+      - terminologie-daten:/data
+    restart: unless-stopped
+
+volumes:
+  terminologie-daten:

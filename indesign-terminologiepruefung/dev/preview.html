@@ -22,7 +22,7 @@
   <body>
     <div id="doc">
       <h1>Simuliertes InDesign-Dokument</h1>
-      <div class="hint">Oben bearbeiten, unten erscheint die „Layoutansicht“. Das Plugin verändert das Dokument nicht – eine Fundstelle wird nur ausgewählt (blau), wenn du sie im Panel anklickst oder mit ◀ ▶ durchgehst. Die Hintergrundprüfung läuft wie im Plugin. Diese Seite nutzt ein Nachbild des InDesign-Objektmodells, nicht InDesign selbst.</div>
+      <div class="hint">Oben bearbeiten, unten erscheint die „Layoutansicht“. Das Plugin verändert das Dokument nicht – eine Fundstelle wird nur ausgewählt (blau), wenn du sie im Panel anklickst oder mit ◀ ▶ durchgehst. Klicke ins Textfeld und tippe, um den Live-Modus zu sehen. Die Hintergrundprüfung läuft wie im Plugin. Diese Seite nutzt ein Nachbild des InDesign-Objektmodells, nicht InDesign selbst.</div>
       <div id="stories"></div>
     </div>
     <div id="panel"><div id="panel-title">Panel „Terminologieprüfung“</div><div id="app"></div></div>
@@ -55,7 +55,14 @@
           let p = 0; while (p < oldText.length && p < newText.length && oldText[p] === newText[p]) p++;
           let s = 0; while (s < oldText.length - p && s < newText.length - p && oldText[oldText.length - 1 - s] === newText[newText.length - 1 - s]) s++;
           story._replace(p, oldText.length - s, newText.slice(p, newText.length - s));
+          syncCursor();
         });
+        // Cursor/Markierung im Textfeld = Textcursor in InDesign (für den Live-Modus)
+        const syncCursor = () => {
+          if (ta.selectionStart === ta.selectionEnd) mock.app.setCursor(story, ta.selectionStart);
+          else mock.app.selectText(story, ta.selectionStart, ta.selectionEnd);
+        };
+        ["click", "keyup", "select", "focus"].forEach((ev) => ta.addEventListener(ev, syncCursor));
         story.__box = box;
         container.appendChild(box);
       });
@@ -83,6 +90,11 @@
       if (params.has("offline")) {
         // Ohne Netz: LanguageTool abschalten, nur Terminologie prüfen
         localStorage.setItem("tp.settings", JSON.stringify({ serverUrl: "" }));
+      }
+      if (params.has("server")) {
+        // Zentrale Datenbank: ?server=http://localhost:8090&key=tpk_…&tb=1
+        const st = JSON.parse(localStorage.getItem("tp.settings") || "{}");
+        localStorage.setItem("tp.settings", JSON.stringify(Object.assign(st, { termSource: "server", termServerUrl: params.get("server"), termApiKey: params.get("key") || "", termbaseId: Number(params.get("tb")) || 1 })));
       }
       if (params.has("fast")) {
         const s = JSON.parse(localStorage.getItem("tp.settings") || "{}");

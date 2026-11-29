@@ -2,15 +2,16 @@
   "name": "indesign-terminologiepruefung",
   "version": "0.1.0",
   "private": true,
-  "description": "UXP-Plugin für Adobe InDesign: Terminologieprüfung (Good/Bad Words) mit Rechtschreib- und Grammatikprüfung über LanguageTool.",
+  "description": "InDesign-Plugin (UXP) für Terminologie-, Rechtschreib- und Grammatikprüfung plus zentraler Terminologie-Server mit Weboberfläche.",
   "scripts": {
-    "test": "node --test test/*.test.js",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js",
+    "server": "node --disable-warning=ExperimentalWarning server/src/server.js",
     "check": "node tools/check-text.js",
     "preview": "node dev/serve.js",
     "package": "node tools/package.js"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22.13"
   },
   "license": "UNLICENSED"
 }

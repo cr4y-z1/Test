@@ -59,9 +59,25 @@ class TextRange {
   get texts() {
     return collection(() => [this]);
   }
+  get constructorName() {
+    return "Text";
+  }
+  get index() {
+    return this.start;
+  }
+  get length() {
+    return this.end - this.start;
+  }
+  get parent() {
+    return this.owner;
+  }
+  get parentStory() {
+    return this.owner.story;
+  }
   showText() {
     const app = this.owner.doc.app;
     app.selection = [this];
+    app.log.push(["tool", app.toolBoxTools.currentTool]);
     app.log.push(["showText", this.owner.id, this.start, this.end]);
   }
   // Markierungs-APIs – verboten
@@ -79,15 +95,47 @@ class TextRange {
   }
 }
 
+/** Textcursor (Einfügemarke) */
+class InsertionPoint {
+  constructor(owner, index) {
+    this.owner = owner;
+    this.index = index;
+    this.isValid = true;
+  }
+  get constructorName() {
+    return "InsertionPoint";
+  }
+  get contents() {
+    return "";
+  }
+  set contents(v) {
+    this.owner._replace(this.index, this.index, String(v));
+  }
+  get parent() {
+    return this.owner;
+  }
+  get parentStory() {
+    return this.owner.story;
+  }
+}
+
 class TextContainer {
   constructor(doc, text, extra) {
     this.doc = doc;
     this.id = nextId++;
+    this.kind = "Story";
     this._text = String(text);
     this.isValid = true;
     this.tablesList = [];
     this.footnotesList = [];
     Object.assign(this, extra || {});
+  }
+  get constructorName() {
+    return this.kind;
+  }
+  /** Story, zu der der Text gehört (bei Zellen/Fußnoten die umgebende Story) */
+  get story() {
+    return this.kind === "Story" ? this : this.ownerStory;
   }
   get contents() {
     return this._text;
@@ -132,11 +180,12 @@ class TextContainer {
 }
 
 class Table {
-  constructor(doc, rows) {
+  constructor(doc, rows, story) {
     this.id = nextId++;
+    this.constructorName = "Table";
     this.cellList = [];
     rows.forEach((row, r) =>
-      row.forEach((text, c) => this.cellList.push(new TextContainer(doc, text, { name: `${c}:${r}` })))
+      row.forEach((text, c) => this.cellList.push(new TextContainer(doc, text, { name: `${c}:${r}`, kind: "Cell", parent: this, ownerStory: story })))
     );
   }
   get cells() {
@@ -159,12 +208,12 @@ class Document {
     return s;
   }
   addTable(story, rows) {
-    const t = new Table(this, rows);
+    const t = new Table(this, rows, story);
     story.tablesList.push(t);
     return t;
   }
   addFootnote(story, text) {
-    const f = new TextContainer(this, text);
+    const f = new TextContainer(this, text, { kind: "Footnote", parent: story, ownerStory: story });
     story.footnotesList.push(f);
     return f;
   }
@@ -199,6 +248,17 @@ function createMockInDesign() {
     select(obj) {
       app.selection = [obj];
     },
+    toolBoxTools: { currentTool: "SELECTION_TOOL" },
+    /** Test-Hilfen: Cursor setzen, Text markieren, Rahmen auswählen */
+    setCursor(container, index) {
+      app.selection = [new InsertionPoint(container, index)];
+    },
+    selectText(container, start, end) {
+      app.selection = [new TextRange(container, start, end)];
+    },
+    selectFrame(story) {
+      app.selection = [{ constructorName: "TextFrame", parentStory: story }];
+    },
     addEventListener() {},
     newDocument(name) {
       const d = new Document(app, name || "Unbenannt-" + (app.documentList.length + 1));
@@ -211,6 +271,7 @@ function createMockInDesign() {
   return {
     app,
     UndoModes: e(["AUTO_UNDO", "ENTIRE_SCRIPT", "FAST_ENTIRE_SCRIPT", "SCRIPT_REQUEST"]),
+    UITools: e(["TYPE_TOOL", "SELECTION_TOOL", "DIRECT_SELECTION_TOOL"]),
     ScriptLanguage: e(["UXPSCRIPT", "JAVASCRIPT"]),
   };
 }

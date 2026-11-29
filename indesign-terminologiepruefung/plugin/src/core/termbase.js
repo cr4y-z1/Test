@@ -73,6 +73,7 @@ function normalizeTermBase(raw) {
       preferred,
       forbidden,
       note: typeof t.note === "string" ? t.note.trim() : "",
+      category: typeof t.category === "string" ? t.category.trim() : "",
       caseSensitive: toBool(t.caseSensitive, false),
       inflect: toBool(t.inflect, true),
       compounds: toBool(t.compounds, false),

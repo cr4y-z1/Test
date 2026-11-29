@@ -7,6 +7,17 @@
  */
 
 const DEFAULT_SETTINGS = {
+  // Termliste: "server" = zentrale Datenbank, "file" = lokale Datei
+  termSource: "server",
+  termServerUrl: "",
+  termApiKey: "",
+  termbaseId: null,
+  syncMinutes: 5,
+  proposerName: "",
+  // Live-Modus (Textrahmen am Cursor)
+  live: true,
+  liveIntervalMs: 1000,
+  // Sprachprüfung (LanguageTool)
   serverUrl: "https://api.languagetool.org",
   language: "de-DE",
   picky: false,
@@ -26,6 +37,7 @@ const KEY_SETTINGS = "tp.settings";
 const KEY_TERMBASE_META = "tp.termbase.meta";
 const FILE_TERMBASE = "termbase.txt";
 const FILE_IGNORED = "ignored.json";
+const FILE_SERVER_CACHE = "termbase-server.json";
 
 function mergeSettings(stored) {
   const s = Object.assign({}, DEFAULT_SETTINGS, stored || {});
@@ -153,6 +165,17 @@ function createStorage(uxp) {
         token = null;
       }
       return { text, fileName: file.name, token };
+    },
+
+    /** Zuletzt vom Server geladene Termliste – damit das Plugin auch offline arbeitet. */
+    async loadServerCache() {
+      const text = await readDataFile(FILE_SERVER_CACHE);
+      if (!text) return null;
+      const data = JSON.parse(text);
+      return data && data.text ? data : null;
+    },
+    async saveServerCache(text, meta) {
+      await writeDataFile(FILE_SERVER_CACHE, JSON.stringify({ text, meta }));
     },
 
     async loadIgnored() {

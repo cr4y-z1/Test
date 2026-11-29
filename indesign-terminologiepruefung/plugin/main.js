@@ -33,11 +33,13 @@ try {
           { id: "check", label: "Dokument prüfen" },
           { id: "next", label: "Nächster Hinweis" },
           { id: "prev", label: "Vorheriger Hinweis" },
-          { id: "toggleBackground", label: "Hintergrundprüfung ein/aus" },
+          { id: "toggleLive", label: "Live-Modus ein/aus" },
+          { id: "sync", label: "Termliste jetzt abgleichen" },
         ],
         invokeMenu(id) {
           if (id === "check") controller.checkDocument().catch(() => {});
-          if (id === "toggleBackground") controller.updateSettings({ background: !controller.settings.background });
+          if (id === "toggleLive") controller.updateSettings({ live: !controller.settings.live });
+          if (id === "sync") controller.syncTermBase({ force: true, quiet: true });
           if (id === "next") controller.showRelative(1);
           if (id === "prev") controller.showRelative(-1);
         },

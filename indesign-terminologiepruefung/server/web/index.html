@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Terminologie-Verwaltung</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div id="login-view" class="login hidden">
+      <form id="login-form" class="login-card">
+        <div class="brand"><img src="favicon.svg" alt="" /> Terminologie-Verwaltung</div>
+        <label>Benutzername<input name="username" autocomplete="username" required /></label>
+        <label>Passwort<input name="password" type="password" autocomplete="current-password" required /></label>
+        <div class="error" id="login-error"></div>
+        <button class="primary" type="submit">Anmelden</button>
+      </form>
+    </div>
+
+    <div id="app-view" class="hidden">
+      <header class="topbar">
+        <div class="brand"><img src="favicon.svg" alt="" /> Terminologie</div>
+        <label class="tb-select">Termliste <select id="termbase-select"></select></label>
+        <span class="spacer"></span>
+        <span id="user-info" class="user-info"></span>
+        <button id="btn-password" class="ghost">Passwort ändern</button>
+        <button id="btn-logout" class="ghost">Abmelden</button>
+      </header>
+      <nav class="tabs" id="tabs">
+        <a href="#/begriffe" data-view="begriffe">Begriffe</a>
+        <a href="#/vorschlaege" data-view="vorschlaege">Vorschläge <span class="badge hidden" id="proposal-badge"></span></a>
+        <a href="#/erlaubt" data-view="erlaubt">Erlaubte Wörter</a>
+        <a href="#/import" data-view="import">Import / Export</a>
+        <a href="#/testen" data-view="testen">Testen</a>
+        <a href="#/verlauf" data-view="verlauf" data-role="editor">Verlauf</a>
+        <a href="#/verwaltung" data-view="verwaltung" data-role="admin">Verwaltung</a>
+      </nav>
+      <main id="main"></main>
+    </div>
+
+    <dialog id="dialog">
+      <form method="dialog" id="dialog-form">
+        <h2 id="dialog-title"></h2>
+        <div id="dialog-body"></div>
+        <div class="error" id="dialog-error"></div>
+        <div class="dialog-actions" id="dialog-actions"></div>
+      </form>
+    </dialog>
+
+    <div id="toast" class="toast hidden"></div>
+    <script src="app.js"></script>
+  </body>
+</html>
